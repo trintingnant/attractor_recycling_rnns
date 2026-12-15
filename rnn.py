@@ -422,14 +422,17 @@ class MeanFieldRNNCell(nn.Module):
 	"""
     Module for simulating and training Mean Fields
 	-> trains covariance matrix directly
+
+	Contains some unnecessary attributes and misleading code.
+	Removing it breaks some downstream functionality -> TODO
 	"""
 
 	def __init__(self, params):
 		super(MeanFieldRNNCell, self).__init__()
 
 		self.params = params
-		self.nonlinearity = set_nonlinearity(params["nonlinearity"])
-		self.out_nonlinearity = set_nonlinearity(params["out_nonlinearity"])
+		self.nonlinearity = set_nonlinearity(params["nonlinearity"]) # TODO: legacy
+		self.out_nonlinearity = set_nonlinearity(params["out_nonlinearity"]) # TODO: legacy
 
 		self.dt = params["dt"]
 		self.tau = params["tau"]
@@ -441,7 +444,7 @@ class MeanFieldRNNCell(nn.Module):
 		self.rank = params["rank"]
 		self.in_dim = params["input_size"]
 		self.out_dim = params["output_size"]
-		self.w_out = nn.Parameter(torch.Tensor(params["rank"], params["output_size"]))
+		self.w_out = nn.Parameter(torch.Tensor(params["rank"], params["output_size"])) # TODO: legacy
 		self.weights = nn.Parameter(torch.Tensor(params["n_pops"]))
 		self.weights.requires_grad = False
 		self.cov_init_noise = params.get("cov_init_noise", 0)

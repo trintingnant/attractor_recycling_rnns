@@ -259,9 +259,6 @@ def compute_stagewise_IO_changes(analyzer: DynamicsAnalyzer,
     dWout_cumulative = [[] for _ in range(num_outputs)]
     dWout_marginal = [[] for _ in range(num_outputs)]
 
-
-
-
     for idx, (start, end) in enumerate(zip(centres[:-1], centres[1:])):
 
         
@@ -345,6 +342,9 @@ def compute_stagewise_IO_changes(analyzer: DynamicsAnalyzer,
         "dWout_cumulative": dWout_cumulative,
         "dWout_marginal": dWout_marginal
     }
+
+
+
 
 
     

@@ -27,7 +27,8 @@ STYLE_CMAPS = {
     "inputs": "coolwarm",
     "dark": "managua",
     "general": "hotpink_grey",
-    "divergent": "berlin"
+    "divergent": "berlin",
+    "learning": "bone"
 }
 
 STYLE_DIR = Path(__file__).parent / "styles"

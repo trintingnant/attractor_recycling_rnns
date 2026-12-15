@@ -3,7 +3,7 @@ from rnn import *
 from utils import subdirs
 from R2D3 import * 
 from argparse import ArgumentParser
-from setup import *
+from notebook_setup import *
 import importlib 
 from tqdm.auto import tqdm
 

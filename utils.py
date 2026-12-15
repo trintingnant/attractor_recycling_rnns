@@ -17,9 +17,13 @@ def initialize_w_rec(params):
 
 	w_rec = np.zeros((params["recurrent_size"], params["recurrent_size"]))
 
-	w_rec = np.random.normal(0,1, (params["recurrent_size"], params["recurrent_size"])) \
-		* params["spectral_radius"] \
-		/ np.sqrt(params["recurrent_size"])
+	w_rec = (np.random.normal(0,1, 
+					(params["recurrent_size"], 
+		 			params["recurrent_size"])
+					) 
+					* params["spectral_radius"] 
+					/ np.sqrt(params["recurrent_size"])
+	)
 	
 	#TODO: add connectivity mask -> just for testing behaviour under
 	#different network topologies. Ref: Herbert & Ostojic 2022
@@ -767,13 +771,13 @@ def compute_jacobian_mf_analytical(model, k, in_):
 #===============MISCELLANEOUS===================
 
 def to_numpy(x):
-            if torch.is_tensor(x):
-                  return (x
-                          .detach()
-                          .numpy()
-                          )
-            
-            return np.asarray(x)
+	if torch.is_tensor(x):
+		return (x
+				.detach()
+				.numpy()
+				)
+	
+	return np.asarray(x)
 
 def build_state_dicts_from_params(params, idx):
     from collections import OrderedDict

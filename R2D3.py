@@ -5,7 +5,6 @@ Adapted from Wu & Pillow 2025. The original publication is Anderson 1967(?).
 
 
 import sys
-sys.path.append('..')
 
 from dataclasses import dataclass
 import torch, numpy as np
@@ -152,7 +151,6 @@ class R2D3SolutionObject:
         )
 
         R_original = r_source.reshape(-1, n_neurons)
-
         Y_original = Y_target.reshape(-1, n_neurons)
 
         W_full = (
@@ -162,9 +160,7 @@ class R2D3SolutionObject:
         )
 
         K_true = W_full.T
-
         state_std = X_source.std(axis=(0, 1), keepdims=True)
-
         state_std = np.maximum(state_std, 1e-6)
 
         rng = np.random.default_rng(seed)
@@ -173,7 +169,6 @@ class R2D3SolutionObject:
         Y_tube = []
 
         for scale in perturbation_scales:
-
             for _ in range(n_perturbations):
 
                 noise = (
@@ -183,7 +178,7 @@ class R2D3SolutionObject:
                         X_source.shape
                     )
                 )
-
+                # coditio 
                 X_perturbed = X_source + noise
                 r_perturbed = np.tanh(X_perturbed)
                 R_perturbed = r_perturbed.reshape(-1, n_neurons)
@@ -222,18 +217,15 @@ class R2D3SolutionObject:
         )
 
         J_full = np.linalg.solve(Gram, R.T @ Y)
-
         self.predictors = J_full
 
         Pred = R @ J_full
-
         self.pred_targets = Pred
 
         # this is the PCA step, singular values of Pred are eigenvalues of Pred^T Pred
         _, singular_values, Vt = np.linalg.svd(Pred, full_matrices=False)
 
         self.target_singular_values = singular_values
-        
         V_rr = Vt[:self.rank].T
         self.V_rr = V_rr
 
@@ -266,10 +258,7 @@ class R2D3SolutionObject:
         )
 
         self.prediction = h_prediction
-
         U_new, connectivity_svs, Vt_new = np.linalg.svd(J_rr.T, full_matrices=False)
-
-   
 
         loadings_scale = (
             np.sqrt(

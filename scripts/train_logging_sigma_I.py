@@ -1,3 +1,7 @@
+import os
+import sys
+
+
 from rnn import RNN, save_rnn
 from train import TrainingLogger, train_rnn
 from default_params import default_params
@@ -33,12 +37,10 @@ os.makedirs(args.d, exist_ok=True)
 
 if __name__ == "__main__":
 
-    for w in tqdm(args.scales, unit="scale"):
-        model_params["w_in_scale"] = w
-
+    for w_in_scale in tqdm(args.scales, unit="scale"):
         for idx in tqdm(range(num_models), unit="model"): 
              
-            model = RNN(model_params)
+            model = RNN({**model_params, "w_in_scale": w_in_scale})
             logger = TrainingLogger()
             logger.add_gradients()
             logger.add_parameters()

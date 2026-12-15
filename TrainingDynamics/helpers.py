@@ -2,7 +2,7 @@
 
 import torch, numpy as np # type: ignore
 from TrainingDynamics.TrainingDynamicsAnalyzer import DynamicsAnalyzer
-from scipy.signal import find_peaks, peak_widths # type: ignore
+from scipy.signal import find_peaks, peak_widths, peak_prominences # type: ignore
 from copy import deepcopy
 
 EPS = 1e-12
@@ -38,125 +38,113 @@ def smooth(x, window):
             mode="valid"
         )
 
-# learning window detection for stagewise learning
-def detect_learning_windows(A: DynamicsAnalyzer,
-                            num_svs=7,
-                            smooth_window=8,
-                            min_distance=10,
-                            prominence=.2,
-                            rel_height=.1
-    ): 
+def detect_learning_windows(
+    A: DynamicsAnalyzer,
+    num_svs=7,
+    smooth_window=8,
+    min_distance=10,
+    prominence=.2,
+    rel_height=.1,
+    guide_points=None,        # optional: iterable of epochs (or indices)
+    guide_units="epoch",      # "epoch" or "idx"
+    search_radius=None,       # same units as guide_units; default = min_distance
+    fallback_to_argmax=True,  # if no detected peak nearby, take the max in the window
+):
+    """
+    Chops up the learning period into learning windows marked by learning
+    events. Performs simple peak detection on the combined loss and weight
+    changes.
+
+    If guide_points is given, only searches in the vicinity (+/- search_radius)
+    of each point and returns the strongest event in each neighbourhood.
+    Otherwise, returns all detected peaks.
+
+    The problem is that this naive approach is a little bit to sensitive 
+    to upstrokes in some singular value.
 
     """
-    chops up the learning period into learning windows marked
-    by learning events. Performs simple peak detection on the
-    combined loss and weight changes.
-    """
-
     losses = A["full_task_gradients_and_losses"]["losses"]
-    epochs = A.epochs
+    epochs = np.asarray(A.epochs)
 
-    log_losses = np.log(losses) + EPS
-    loss_speed = (
-       -np.gradient(
-            smooth(
-               log_losses,
-               smooth_window
-            ),
-            A.epochs
-       )
-    )
-    
+    log_losses = np.log(losses + EPS)
+    loss_speed = -np.gradient(smooth(log_losses, smooth_window), epochs)
+
     # NOTE: cached_properties are passed by reference
-    S = deepcopy(
-        A.rec_singular_values[:, :num_svs]
-        )
-    
+    S = deepcopy(A.rec_singular_values[:, :num_svs])
     S_norm = np.max(S, axis=0)[None, :] + EPS
     S /= S_norm
 
-    structure_speed = np.linalg.norm(
-        np.gradient(
-            S,
-            A.epochs,
-            axis=0
-        ),
-        axis=1
-    ) 
+    structure_speed = np.linalg.norm(np.gradient(S, epochs, axis=0), axis=1)
     structure_speed = smooth(structure_speed, smooth_window)
 
-    # event score is computed over both the loss speed and the structure speed
-    # normalise to percentile values, so the two quantities live on the same scale
-
+    # normalise to 95th-percentile so the two quantities live on the same scale
     event_score = (
-        loss_speed
-        /
-        (
-            np.percentile(
-                loss_speed,
-                95
-            )
-            + EPS
-        )
-
-        + 
-
-        structure_speed
-        /
-        (
-            np.percentile(
-                structure_speed, 
-                95
-            )
-            + EPS
-        )
+        loss_speed / (np.percentile(loss_speed, 95) + EPS)
+        + structure_speed / (np.percentile(structure_speed, 95) + EPS)
     )
+    event_score = smooth(event_score, smooth_window)
 
-    event_score = smooth(
-        event_score,
-        smooth_window
-    )
+    # prominence is computed on the full signal, so it keeps global context
+    peaks, _ = find_peaks(event_score, prominence=prominence, distance=min_distance)
 
-    peaks, properties = find_peaks(
-        event_score,
-        prominence=prominence,
-        distance=min_distance
-    )
+    if guide_points is None:
+        selected = peaks
+    else:
+        guide_points = np.atleast_1d(guide_points)
+        if search_radius is None:
+            search_radius = min_distance
 
-    widths, _, left_ips, right_ips = peak_widths(
-        event_score,
-        peaks,
-        rel_height=rel_height
-    )
+        # convert guides to indices / radius to a mask over the axis
+        axis = epochs if guide_units == "epoch" else np.arange(len(epochs))
+
+        selected = []
+        for g in guide_points:
+            in_window = np.abs(axis - g) <= search_radius
+            window_idx = np.flatnonzero(in_window)
+            if len(window_idx) == 0:
+                continue
+
+            candidates = peaks[np.isin(peaks, window_idx)]
+            if len(candidates) > 0:
+                best = candidates[np.argmax(event_score[candidates])]
+            elif fallback_to_argmax:
+                best = window_idx[np.argmax(event_score[window_idx])]
+            else:
+                continue
+            selected.append(int(best))
+
+        # two guides may land on the same peak
+        selected = np.unique(selected).astype(int)
 
     events = []
-    for k, peak in enumerate(peaks):
-
-        start_idx = int(np.floor(left_ips[k]))
-        end_idx = int(np.ceil(right_ips[k]))
-
-        start_idx = max(0,start_idx)
-        end_idx = min(len(epochs) - 1, end_idx)
-
-        events.append({
-            "center_idx": int(peak),
-            "center_epoch": epochs[peak],
-            "start_idx": start_idx,
-            "start_epoch": epochs[start_idx],
-            "end_idx": end_idx,
-            "end_epoch": epochs[end_idx],
-            "score": event_score[peak],
-            "prominence": properties["prominences"][k],
-            "width": widths[k],
-        }
+    if len(selected) > 0:
+        widths, _, left_ips, right_ips = peak_widths(
+            event_score, selected, rel_height=rel_height
         )
+        prominences = peak_prominences(event_score, selected)[0]
+
+        for k, peak in enumerate(selected):
+            start_idx = max(0, int(np.floor(left_ips[k])))
+            end_idx = min(len(epochs) - 1, int(np.ceil(right_ips[k])))
+
+            events.append({
+                "center_idx": int(peak),
+                "center_epoch": epochs[peak],
+                "start_idx": start_idx,
+                "start_epoch": epochs[start_idx],
+                "end_idx": end_idx,
+                "end_epoch": epochs[end_idx],
+                "score": event_score[peak],
+                "prominence": prominences[k],
+                "width": widths[k],
+            })
 
     return {
         "events": events,
         "event_score": event_score,
         "loss_speed": loss_speed,
         "structure_speed": structure_speed,
-        }
+    }
 
 # computes the (marginal/cumulative) energy in the leading modes
 # of the weight change matrix 

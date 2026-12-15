@@ -1,7 +1,6 @@
 import torch, numpy as np
 from torch.utils.data import Dataset
 import sys
-sys.path.append('../Tasks')
 from Tasks.TaskManager import Task
 
 

@@ -12,10 +12,8 @@ from utils import *
 
 #PATHS
 import sys
-sys.path.append('../FixPointSearch')
 from FixPointSearch.FixedPoint import FixedPoint 
 #add style sheets to path
-sys.path.append('../styles')
 import plotstyle
 
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -588,6 +586,7 @@ def plot_input_interpolation_fr(model,
                )
     if fps:
         for idx, fp in enumerate(fps):
+
             fp_x_star = fp.x_star.detach().numpy()
             Jdx = fp.Jdx_star.clone().detach().numpy()
             eigvals, eigvecs = np.linalg.eig(Jdx)
@@ -667,15 +666,7 @@ def plot_vector_field_pca(input_=None,
                             ):
 
     """
-    Plots vector fields in the space spanned by the first two PCs of the input-induced dynamics.
-
-    INFO: a problem arises when comparing the plots for different input conditions as computing the PCs for each 
-    input individual does not necessarily reveal a counter-rotation. This is because the task is solved by 'rotating
-    the unstable subspace for each input, which results in equally rotated PCs. Trajectories can therefore look as though
-    they are co-rotating when in fact they are not. For this reason, a common PCA object can be passed. This will usually
-    yield the desired counter-rotation, but also cause the flow fields to look a lot messier.
-
-    In any case, the relevant pca object should be created before execution and passed as an argument.
+    Plots vector fields in the space spanned by the first two PCs of the input-induced dynamics.    
     """
     fig, axs = plt.subplots(1,1)
     
@@ -690,7 +681,6 @@ def plot_vector_field_pca(input_=None,
     rates = rates.reshape(-1, rates.shape[2])
 
 
-    
     if pca is None:
         num_components = kwargs.get("num_components")
         if num_components is None:
@@ -964,7 +954,7 @@ def lower_triangular_heatmap(covs,
 
     _, num_features, num_pops = covs.shape
     if axs is None:
-        fig, axs = plt.subplots(1, num_pops, figsize=figsize, dpi=dpi, squeeze=False)
+        fig, axs = plt.subplots(1, num_pops, figsize=figsize, dpi=dpi, squeeze=False, layout="constrained")
 
     for popIdx in range(num_pops):
     
@@ -1042,15 +1032,15 @@ def lower_triangular_heatmap(covs,
                 axs[0,popIdx].set_yticks([], labels=[]) 
             else:
                 axs[0,popIdx].set_yticks(np.arange(len(labels)), labels, fontsize=label_fs)
-                    
-    if num_pops!=1:           
-        fig.colorbar(im, ax=axs[:num_pops], shrink=0.4, location='right', pad=0.1)
-        fig.colorbar(imv, ax=axs[:num_pops], shrink=0.4, location='bottom', pad=0.1)
 
-    else:
+    if not put_text:             
+        if num_pops!=1:           
+            fig.colorbar(im, ax=axs[:num_pops], shrink=0.8, location='right', pad=-1.)
+            fig.colorbar(imv, ax=axs[:num_pops], shrink=0.6, location='bottom', pad=0.1)
 
-        fig.colorbar(im, ax=axs, shrink=0.4, location='right', pad=0.1)
-        fig.colorbar(imv, ax=axs, shrink=0.4, location='bottom', pad=0.1)
+        else:
+            fig.colorbar(im, ax=axs, shrink=0.8, location='right', pad=-.2)
+            fig.colorbar(imv, ax=axs, shrink=0.4, location='bottom', pad=0.1)
 
 def connectivity_scatter(vec1, 
                          vec2, 
