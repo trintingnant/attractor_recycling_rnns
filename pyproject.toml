@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "attractor-recycling-rnns"
+version = "0.1.0"
+description = "recurrent neural networks (full-rank, low-rank, meanfield): training and analysis"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy",
+    "torch",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "cycler",
+    "tqdm",
+    "ipython",
+]
+
+[tool.setuptools]
+py-modules = [
+    "TrainingLogger",
+    "R2D3",
+    "cca",
+    "clustering",
+    "default_params",
+    "full_rank_training",
+    "load",
+    "plot_utils",
+    "plotstyle",
+    "rnn",
+    "setup",
+    "train",
+    "train_logging_g",
+    "utils",
+    "notebook_setup",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "Tasks*",
+    "FixPointSearch*",
+    "TrainingDynamics*",
+    "LowRankTraining*",
+    "styles*",
+    "Notebooks*",
+    "scripts*",
+    "figure_generation*",
+    "Figures*",
+]
+exclude = ["*.__pycache__*", "*.ipynb_checkpoints*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+styles = ["*.mplstyle"]
