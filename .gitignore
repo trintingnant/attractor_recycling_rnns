@@ -6,6 +6,3 @@ saved_models/
 .ipynb_checkpoints/
 *.pkl
 *.npz
-*.egg-info/
-build/
-dist/
