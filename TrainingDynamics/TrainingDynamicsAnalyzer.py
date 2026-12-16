@@ -2,8 +2,9 @@ from functools import cached_property
 from typing import Callable, Dict, Any
 from train import TrainingLogger
 from utils import to_numpy
-
 import torch, numpy as np
+import importlib
+import inspect
 
 class DynamicsAnalyzer: 
 
@@ -13,7 +14,17 @@ class DynamicsAnalyzer:
         -- Common quantities are cached properties, computed once at outset
         and pushed to the cache (lazy evaluation)
         -- Can add and handle arbitrary callables and execute on the stuff in logger
-       
+        Advantages:
+            1. cached_properties are compute ONCE upon first access and then cached,
+            which is vital for long training runs or with many cached properties
+            2. We can define the properties agnostically. For instance, we can define
+            both a cached_property for n, m, w_rec at the same time. Unless we try 
+            and access the wrong parameters for a given model, we never compute and
+            never cache them. SWEET!
+
+        --Allows registry directly from module functions, i.e. define functions in 
+        a separate python module. You can register a subset manually, or register ALL
+        OF THEM via inspect. PRETTY COOL!
 
     """
 
@@ -30,7 +41,8 @@ class DynamicsAnalyzer:
     # We start by caching some properties we usually need. These can be removed
     # in favour of dynamical property calls via 'add' for performance. 
     # but it's just nicer not to have to manually define everything every time you 
-    # create an Analyzer object
+    # create an Analyzer object. Another top(!) advantage is that we can define
+    # properties agnostically (i.e.)
 
     @cached_property
     def epochs(self):
@@ -49,7 +61,6 @@ class DynamicsAnalyzer:
 
     @cached_property
     def W_in(self):
-
         return np.stack([
             self.to_numpy(
                 param["w_in"]
@@ -59,7 +70,6 @@ class DynamicsAnalyzer:
     
     @cached_property
     def W_rec(self):
-
         return np.stack([
             self.to_numpy(
                 param["w_rec"]
@@ -67,17 +77,39 @@ class DynamicsAnalyzer:
             for param in self.params
         ])
     
+    # low-rank 
+    @cached_property
+    def M(self):
+        return np.stack([
+            self.to_numpy(
+                param["m"]
+            )
+            for param in self.params
+        ])
+    @cached_property
+    def N(self):
+        return np.stack([
+            self.to_numpy(
+                param["n"]
+            )
+            for param in self.params
+        ])
+        
     @cached_property
     def W_out(self):
-
         return np.stack([
             self.to_numpy(
                 param["w_out"]
             )
             for param in self.params
         ])
-
-
+    
+    @cached_property 
+    def W_in_scale(self):
+        return self.to_numpy(
+            self.params[0]["w_in_scale"]
+        )
+    
     @cached_property
     def dW_in(self):
         return self.W_in - self.W_in[0]
@@ -126,18 +158,12 @@ class DynamicsAnalyzer:
     def rec_V(self):
         return self.rec_svd["V"]
     
-
-
     def __getitem__(self, name):
-
         if name not in self._results:
-
             try:
                 self.execute(name)
-
             except Exception as e:
                 print(e)
-                 
         return self._results[name]
 
     #self registry: allow adding arbitrary functions to _calllables
@@ -154,10 +180,8 @@ class DynamicsAnalyzer:
                 )
         
         self._callables[name] = fn
-
         #In case of overwrite, flush old results from _results
         self._results.pop(name, None)
-
         return self
     
 
@@ -186,9 +210,19 @@ class DynamicsAnalyzer:
         self._results[name] = result
 
         return result
-
-
     
+    def register_module(self, module_name):
+      module = importlib.import_module(module_name)
+      for name, fn in inspect.getmembers(module, inspect.isfunction):
+          # shadow private functions
+          if fn.__module__ == module.__name__ and not name.startswith("_"):
+              self.add(name, fn, overwrite=True)
+
+    def remove_module(self, module_name):
+        module = importlib.import_module(module_name)
+        for name, fn in inspect.getmembers(module, inspect.isfunction):
+            if fn.__module__ == module.__name__ and not name.startswith("_"):
+                self.remove(name)
     
 
         
