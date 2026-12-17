@@ -227,7 +227,6 @@ if __name__ == "__main__":
       args.r = SCRIPT_DIR / "results" / args.r
       
     config = load_config(args.config)
-    print(config["branches"])
     results = run_experiments(config["task"],
                               config["model"],
                               config["training"],
