@@ -159,12 +159,12 @@ def train_stage(model,
 def run_experiments(task_params,
                     model_params, 
                     training_params,
+                    branches,
                     *,
                     expansion_seed=42,
                     stage1_epochs=1500,
                     stage2_epochs=2000,
                     lr=.3,
-                    branches=((3, 'zero'), (4, 'zero'), (4, 'supercritical')),
                     rank2_checkpoint=None,
                     stage1_tol=1e-3
 ): 
@@ -181,9 +181,9 @@ def run_experiments(task_params,
     
     if stage1_results["losses"][-1] > stage1_tol:
         raise RuntimeError("Stage 1 did not complete")
-
+ 
     experiments = {} 
-    for rank, init in branches:
+    for rank, init in zip(branches['rank'], branches['init']):
 
         stage2 = expand_rank(stage1, rank=rank, init=init, seed=expansion_seed)
         stage2_results = train_stage(stage2,
@@ -219,8 +219,7 @@ def save_results(results, path):
             ),
             dir/'model.pt' 
             )
-
-
+        
 if __name__ == "__main__":
 
     args = parser.parse_args()
@@ -228,9 +227,11 @@ if __name__ == "__main__":
       args.r = SCRIPT_DIR / "results" / args.r
       
     config = load_config(args.config)
+    print(config["branches"])
     results = run_experiments(config["task"],
                               config["model"],
-                              config["training"]
+                              config["training"],
+                              config["branches"]
                             )
     args.r.mkdir(parents=True, exist_ok=True)
     save_results(results, args.r)
