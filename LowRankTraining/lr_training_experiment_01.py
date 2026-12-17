@@ -28,24 +28,23 @@ parser.add_argument(
 
 parser.add_argument("--r", type=Path, default=Path("lr_experiment_01"))
 
-
-
 # make only the read- and output vectors trainable
-def freeze(model):
+def freeze(model,):
     for p in model.parameters():
         p.requires_grad = False
 
     model.rnn.n.requires_grad = True
     model.rnn.w_out.requires_grad = True
-
     return model
 
 @torch.no_grad()
 def expand_rank(model,
                 rank,
+                *,
                 seed=4,
                 init='zero',
-                std=.01
+                std=.01,
+                train_existing_read=True
 ):
     
     """
@@ -59,7 +58,10 @@ def expand_rank(model,
             - 'zero': new structure is initialised at zero
             - 'small': new structure generates small eigenvalues 
             - 'supercritical': ... generates large eigenvalues >1
-        std: expexted size of eigenvalues when init='small' 
+        std: expexted size of eigenvalues when init='small'
+        freeze_existing_n: if True inserts a backward hook that masks
+        gradients for existing read-directions -> only added read-
+        directions get trained.
 
     """
 
@@ -72,6 +74,12 @@ def expand_rank(model,
     rnn1, rnn2 = model.rnn, new_model.rnn
     rnn2.m[:, :old_rank].copy_(rnn1.m)
     rnn2.n[:old_rank].copy_(rnn1.n)
+
+    # insert hook for old directions
+    if not train_existing_read:
+        mask = torch.zeros_like(rnn2.n)
+        mask[:old_rank, :] = 1
+        rnn2.n.register_hook(lambda grad: grad * mask)
 
     for name in ['w_in', 'w_out', 'w_in_scale', 'w_out_scale']:
         getattr(rnn2, name).copy_(getattr(rnn1, name))
@@ -161,6 +169,7 @@ def run_experiments(task_params,
                     training_params,
                     branches,
                     *,
+                    train_existing_read=True,
                     expansion_seed=42,
                     stage1_epochs=1500,
                     stage2_epochs=2000,
@@ -185,7 +194,13 @@ def run_experiments(task_params,
     experiments = {} 
     for rank, init in zip(branches['rank'], branches['init']):
 
-        stage2 = expand_rank(stage1, rank=rank, init=init, seed=expansion_seed)
+        stage2 = expand_rank(stage1, 
+                             rank=rank, 
+                             init=init, 
+                             seed=expansion_seed, 
+                             train_existing_read=train_existing_read
+                             )
+        
         stage2_results = train_stage(stage2,
                                 cycles,
                                 {**training_params,
@@ -230,7 +245,8 @@ if __name__ == "__main__":
     results = run_experiments(config["task"],
                               config["model"],
                               config["training"],
-                              config["branches"]
+                              config["branches"],
+                              train_existing_read=config["train_existing_read"]
                             )
     args.r.mkdir(parents=True, exist_ok=True)
     save_results(results, args.r)

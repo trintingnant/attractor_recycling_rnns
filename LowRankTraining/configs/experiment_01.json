@@ -62,5 +62,7 @@
     "branches": {
         "rank": [3, 4, 4],
         "init": ["zero", "zero", "supercritical"]
-    }
+    },
+
+    "train_existing_read": true
 }
