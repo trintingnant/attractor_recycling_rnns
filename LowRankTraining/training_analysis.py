@@ -63,3 +63,28 @@ def Groups(analyzer: DynamicsAnalyzer, num_groups=5):
                     analyzer["SCI"]
                 ), num_groups
                 )
+
+def Fit(analyzer: DynamicsAnalyzer):
+
+    """
+    fits the orthogonal direction against LC * SCI, i.e.:
+    n3_orth = (a * m_1 + b * m_2) * [I_1 - I_2]
+    """
+
+    regression_features = analyzer.M[:,:2] * analyzer["SCI"][:, None]
+    basis = analyzer["Basis"]
+    regression_features -= basis @ np.linalg.lstsq( 
+                                        basis,
+                                        regression_features,
+                                        rcond=None
+                                        )[0]
+    
+    ks = np.linalg.lstsq(regression_features, 
+                         analyzer["N3_orth"][-1],
+                         rcond=None
+                         )[0]
+    ks /= np.linalg.norm(ks)
+    fit = analyzer.M[:, :2] @ ks
+    alignment = analyzer["N3_orth"][-1] * fit
+
+    return fit, alignment
