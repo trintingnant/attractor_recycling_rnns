@@ -73,20 +73,26 @@ def ablate_learned_direction(model,
         rnn.n[cut_off_rank:].zero_()
     else:
         # get orthogonal parts of all learned directions
-        I = rnn.w_in.scale * rnn.w_in
+        I = rnn.w_in_scale * rnn.w_in
         basis = get_basis(model, keep_mean=keep_mean)
         basisInv = torch.linalg.pinv(basis)
-        orth = rnn.n[cut_off_rank:]-basis @ (basisInv@rnn.n[cut_off_rank:])
+        orth = rnn.n[cut_off_rank:].T-basis @ (basisInv@rnn.n[cut_off_rank:].T)
+        par = rnn.n[cut_off_rank:] - orth.T
         
-        # orthogonalise
+        # kill orth
         if kind=='orth':
-            rnn.n[cut_off_rank:].sub_(orth)
-
-        # use the contrast measure
+            rnn.n[cut_off_rank:].sub_(orth.T)
+            
+        # kill par
+        if kind=='par':
+            rnn.n[cut_off_rank:].sub_(par)
+            
+        # use the contrast measure -> test
         elif kind=='contrast':
-            X=rnn.m[:,:cut_off_rank]*sci(model_copy)
+            X = rnn.m[:,:cut_off_rank]*sci(rnn.w_in * rnn.w_in_scale)
             X -= basis @ (basisInv @ X)
-            rnn.n[cut_off_rank:].sub_(X @ torch.linalg.pinv(X) @ orth)
+            contr = X @ torch.linalg.pinv(X) @ orth
+            rnn.n[cut_off_rank:].sub_(contr.T)
 
         else: raise ValueError(f"{kind} not recognized\n")
 
